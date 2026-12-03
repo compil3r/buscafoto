@@ -173,6 +173,24 @@ php artisan view:cache
 
 6. Certifique-se de que o arquivo `.htaccess` está presente na pasta `public`
 
+## Deploy automatizado (servidor via SSH)
+
+O site em produção é um clone git deste repositório (`~/buscafoto.com.br/buscafoto` no servidor, acessado pelo alias SSH `profvitor`). O deploy é feito por `scripts/deploy.sh`:
+
+```bash
+scripts/deploy.sh --dry-run        # mostra o que seria feito, sem alterar nada
+scripts/deploy.sh --commit-build   # roda o build, commita public/build, dá push e faz o deploy
+scripts/deploy.sh                  # deploy do que já está commitado e pushado
+```
+
+O script confere o estado local, roda `npm run build`, atualiza o servidor com `git pull --ff-only`, roda `migrate --force` só se houver migrations novas, limpa as views compiladas e faz um teste pós-deploy (home, login e CSS). Se o teste falhar, ele mostra o comando para voltar à versão anterior.
+
+Pontos que o script respeita (não mude sem entender):
+
+- **`public/build` é versionado.** O build do front é feito na máquina de desenvolvimento e commitado; o servidor não roda `npm`. Sem isso o site sobe com HTML novo e CSS antigo.
+- **Não rode `config:cache` nem `route:cache`.** O `RekognitionController` usa `env()` direto (com o cache de config as credenciais AWS viram `null`) e `routes/web.php` tem closures.
+- **O servidor não tem composer.** Se `composer.json`/`composer.lock` mudarem, o script aborta e o `vendor` precisa ser atualizado manualmente.
+
 ## Primeiro Usuário Administrador
 
 O primeiro usuário registrado no sistema será automaticamente definido como administrador. Para registrar usuários administradores adicionais, você pode usar o Tinker:

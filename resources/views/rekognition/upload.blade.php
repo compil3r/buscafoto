@@ -12,6 +12,11 @@
 
     <form action="{{ route('upload.submit') }}" method="POST" enctype="multipart/form-data" id="upload-form">
         @csrf
+        <div class="field mb-3">
+            <label for="photographer" class="field-label">Fotógrafo(a) <span class="mono-tag">— aparece embaixo das fotos</span></label>
+            <input type="text" id="photographer" name="photographer" class="text-field" maxlength="100" autocomplete="off" placeholder="Nome de quem tirou as fotos">
+        </div>
+
         <div id="dropzone" class="dropzone-area mb-3">
             <i class="fas fa-film"></i>
             <p>Arraste os JPEG aqui ou clique para selecionar</p>
@@ -66,6 +71,13 @@
         const progressWrap = document.getElementById('upload-progress-wrap');
         const progressFill = document.getElementById('upload-progress-fill');
         const progressLabel = document.getElementById('upload-progress-label');
+        const photographerInput = document.getElementById('photographer');
+
+        // Lembra o último nome digitado, pra não repetir a cada lote do mesmo evento.
+        photographerInput.value = localStorage.getItem('buscafoto_photographer') || '';
+        photographerInput.addEventListener('input', () => {
+            localStorage.setItem('buscafoto_photographer', photographerInput.value);
+        });
 
         let selectedFiles = [];
         let isUploading = false;
@@ -166,6 +178,7 @@
 
                 const formData = new FormData();
                 formData.append('image', file);
+                formData.append('photographer', photographerInput.value.trim());
                 formData.append('_token', csrfToken);
 
                 try {

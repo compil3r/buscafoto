@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Aws\CommandPool;
 use Aws\Exception\AwsException;
 use Aws\Rekognition\RekognitionClient;
 use Aws\S3\S3Client;
@@ -133,7 +134,10 @@ class RekognitionController extends Controller
             ], 422);
         }
 
-        $uploadResult = $this->processSingleImageUpload($check['file']);
+        $uploadResult = $this->processSingleImageUpload(
+            $check['file'],
+            $this->normalizePhotographer($request->input('photographer'))
+        );
 
         if (isset($uploadResult['error'])) {
             return response()->json([
@@ -214,7 +218,7 @@ class RekognitionController extends Controller
     /**
      * @return array{uploaded: array{filename: string, url: string}}|array{error: string}
      */
-    private function processSingleImageUpload(UploadedFile $image): array
+    private function processSingleImageUpload(UploadedFile $image, ?string $photographer = null): array
     {
         $ext = strtolower($image->getClientOriginalExtension());
         if (! in_array($ext, ['jpg', 'jpeg'], true)) {
@@ -224,12 +228,20 @@ class RekognitionController extends Controller
         $filename = 'uploads/'.time().'_'.Str::random(10).'.'.$ext;
 
         try {
-            $result = $this->s3->putObject([
+            $putParams = [
                 'Bucket' => $this->bucket,
                 'Key' => $filename,
                 'SourceFile' => $image->getRealPath(),
                 'ContentType' => $image->getMimeType(),
-            ]);
+            ];
+
+            // Crédito do fotógrafo vai como metadado do objeto no S3. Metadados
+            // precisam ser ASCII, então o nome (com acentos) é gravado codificado.
+            if ($photographer !== null) {
+                $putParams['Metadata'] = ['photographer' => rawurlencode($photographer)];
+            }
+
+            $result = $this->s3->putObject($putParams);
 
             $this->rekognition->indexFaces([
                 'CollectionId' => $this->collectionId,
@@ -252,6 +264,57 @@ class RekognitionController extends Controller
                 'url' => $result['ObjectURL'],
             ],
         ];
+    }
+
+
+    /**
+     * Limpa o nome do fotógrafo digitado no upload. Retorna null se vazio.
+     */
+    private function normalizePhotographer(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $name = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $value));
+
+        return $name === '' ? null : Str::limit($name, 100, '');
+    }
+
+    /**
+     * Busca o crédito do fotógrafo (metadado do S3) de várias fotos de uma vez.
+     *
+     * @param  string[]  $externalImageIds
+     * @return array<string, string> mapa externalImageId => nome do fotógrafo
+     */
+    private function fetchPhotographers(array $externalImageIds): array
+    {
+        $ids = array_values($externalImageIds);
+        if (empty($ids)) {
+            return [];
+        }
+
+        $commands = [];
+        foreach ($ids as $id) {
+            $commands[] = $this->s3->getCommand('HeadObject', [
+                'Bucket' => $this->bucket,
+                'Key' => "uploads/{$id}",
+            ]);
+        }
+
+        // O resultado vem na mesma ordem (posição) dos comandos enviados.
+        $results = CommandPool::batch($this->s3, $commands, ['concurrency' => 5]);
+
+        $credits = [];
+        foreach ($ids as $i => $id) {
+            $result = $results[$i] ?? null;
+            // Falha ao ler o crédito nunca deve quebrar a busca: só fica sem crédito.
+            if ($result instanceof \Aws\ResultInterface && ! empty($result['Metadata']['photographer'])) {
+                $credits[$id] = rawurldecode($result['Metadata']['photographer']);
+            }
+        }
+
+        return $credits;
     }
 
     /**
@@ -290,7 +353,11 @@ class RekognitionController extends Controller
                 }
             }
 
-            // dd($matches);
+            $credits = $this->fetchPhotographers(array_column($matches, 'key'));
+            foreach ($matches as &$match) {
+                $match['photographer'] = $credits[$match['key']] ?? null;
+            }
+            unset($match);
 
             return view('rekognition.results', ['matches' => $matches]);
         } catch (AwsException $e) {

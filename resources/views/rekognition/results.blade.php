@@ -20,7 +20,7 @@
 
         <div class="gallery-grid" id="gallery">
             @foreach($matches as $match)
-            <div class="gallery-item" data-id="{{ $match['key'] }}">
+            <div class="gallery-item" data-id="{{ $match['key'] }}" data-photographer="{{ $match['photographer'] ?? '' }}">
                 <div class="gallery-image-wrap af-frame">
                     <img src="{{ $match['url'] }}" alt="Imagem" class="gallery-image">
                 </div>
@@ -28,6 +28,9 @@
                 <div class="match-row">
                     <span class="similarity-pill"><i class="fas fa-check"></i> {{ number_format($match['similarity'], 0) }}% de semelhança</span>
                 </div>
+                @if(!empty($match['photographer']))
+                    <p class="photo-credit"><i class="fas fa-camera"></i> {{ $match['photographer'] }}</p>
+                @endif
             </div>
             @endforeach
         </div>

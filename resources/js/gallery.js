@@ -40,7 +40,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const key = item.getAttribute('data-id');
         console.log("chave", key)
         modalImage.src = img.src;
-        modalCaption.textContent = `Imagem ${index + 1} de ${galleryItems.length}`;
+        const photographer = item.dataset.photographer;
+        modalCaption.textContent = `Imagem ${index + 1} de ${galleryItems.length}` + (photographer ? ` · Foto: ${photographer}` : '');
         modalDownloadBtn.onclick = () => {
             const link = document.createElement('a');
             link.href = `/download/${encodeURIComponent(key)}`;
