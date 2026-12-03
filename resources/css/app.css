@@ -179,11 +179,12 @@ body.dashboard-page {
     overflow: auto;
     background: rgba(10, 20, 30, 0.9);
     text-align: center;
-    padding-top: 60px;
+    padding: 60px 0 100px; /* espaço embaixo p/ o botão Baixar não cobrir a legenda */
+    box-sizing: border-box;
 }
 .modal-content {
     max-width: 85%;
-    max-height: 65vh;
+    max-height: calc(100vh - 230px);
     display: block;
     border-radius: var(--radius);
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.35);
@@ -229,6 +230,7 @@ body.dashboard-page {
 
 /* -------------------------------------------------- Crop modal -------------------------------------------------- */
 
+#crop-modal { padding: 20px 0; }
 .crop-modal-panel {
     background: var(--paper);
     border-radius: var(--radius-lg);

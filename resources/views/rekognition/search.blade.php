@@ -12,7 +12,7 @@
 </div>
 
 <section id="search-section" class="card form-section">
-    <p class="mono-tag" style="margin-bottom:20px;">Eventos disponíveis: <strong style="color:var(--blue-mid)">Semana S</strong></p>
+    <p class="mono-tag" style="margin-bottom:20px;">Eventos disponíveis: <strong style="color:var(--blue-mid)">Moda em Movimento</strong></p>
 
     <form id="search-form" enctype="multipart/form-data">
         <label for="selfie-upload" class="dropzone-wrapper">
